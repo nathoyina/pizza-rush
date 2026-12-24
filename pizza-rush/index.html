@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en-SG">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#fdcb79">
+<title>Pizza Rush • Sunny Street</title>
+<link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+<main>
+  <div id="scene"></div>
+  <header>
+    <div id="brand" aria-label="Pizza Rush"></div>
+    <div id="day"></div>
+    <div id="tools">
+      <button id="wallet" data-action="shop" aria-label="Shop coins"></button>
+      <button id="shop" data-action="teach" aria-label="How to play"></button>
+      <button id="settings" data-action="settings" aria-label="Tutor and settings"></button>
+    </div>
+  </header>
+  <section id="speech" aria-live="polite"></section>
+  <div id="toast" role="status"></div>
+</main>
+<dialog aria-labelledby="title"><div id="sheet"></div></dialog>
+<script src="src/rules.js"></script>
+<script src="src/art.js"></script>
+<script src="src/world.js"></script>
+<script src="src/game.js"></script>
+</body>
+</html>

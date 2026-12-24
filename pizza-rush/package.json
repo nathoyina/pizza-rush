@@ -1,0 +1,13 @@
+{
+  "name": "pizza-rush-sunny-street",
+  "private": true,
+  "version": "0.1.0",
+  "description": "A self-contained maths game set in a Singapore pizza shop",
+  "scripts": {
+    "start": "node tools/serve.cjs",
+    "test": "node --test tests/game.test.cjs",
+    "bundle": "node tools/standalone.cjs",
+    "scene": "node tools/export-scene.cjs",
+    "sprites": "node tools/export-sprites.cjs"
+  }
+}
