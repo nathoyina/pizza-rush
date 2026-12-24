@@ -15,7 +15,7 @@ function load(){
  }catch{saved=false}
  return Rules.fresh();
 }
-let s=load(), panel='',amounts=[],slices=[],answers=[],notice='',preview=false,toastID,lesson=0,changeStep=0,promoStep=0,hintLevel=0,typed='';
+let s=load(), panel='',amounts=[],slices=[],answers=[],notice='',preview=false,toastID,lesson=0,promoStep=0,hintLevel=0,typed='';
 function save(){
  try{localStorage.setItem(key,JSON.stringify(s));saved=true}catch{saved=false}
 }
@@ -119,7 +119,31 @@ function addChangeStep(cost,paid){
   cue('Click notes until the tray shows '+money(change)+'. The tray adds the change for you.');
 }
 function finishTeach(){
- s.taught=true;lesson=0;changeStep=0;resetInputs();save();closePanel();prep();
+ s.taught=true;lesson=0;resetInputs();save();closePanel();prep();
+}
+function changeCue(total,paid){
+ return cue('Put the change in the tray. Try counting up from '+money(total)+' to '+money(paid)+'.');
+}
+function promoBar(q){
+ const bar=Art.seq(10,i=>'<i style="--fill:'+Math.min(100,Math.max(0,q.percent*10-100*i))+'%"></i>');
+ return '<div class="promo-bar"><div class="bar">'+bar+'</div><p class="sub">Each block is 10% ('+money(q.price/10)+'). Orange shows the '+q.percent+'% discount. Green is the rest of the price.</p></div>';
+}
+function readyCopy(stage){
+ return [
+  '',
+  'Starting at the Whole-dollar counter — click notes into the tray and take all the time you need.',
+  'Starting at Cents & exact change — let\'s practise dollars and Singapore coins together.',
+  'Starting at the Pizza slicer — tap slices to share pizzas and price them out.',
+  'Starting at the Promo board — let\'s work out coupon discounts step by step.'
+ ][stage];
+}
+function missNudge(q){
+ if(q.pieces)return 'Close! Try recounting the marked slices.';
+ if(q.findSaving)return 'Nearly! Try finding 10% first, then build from there.';
+ return 'Hmm, let\'s recount the tray together!';
+}
+function markAssisted(){
+ if(panel!=='quiz'&&s.order){s.order.first=false;save()}
 }
 function teach(focus=false){
  const tray=cashTray({topic:1},true);
@@ -175,10 +199,11 @@ function teach(focus=false){
  $('sheet').appendChild(task);
 }
 function quiz(focus=false){
+ panel='quiz';
  const q=placement[answers.length];
  if(!q||answers.filter(x=>!x).length>=2){
   s.stage=Rules.place(answers);s.history=[];s.order=null;prep();
-  openPanel('ready','Your apron is ready!','<p>Let’s practise adding with the tray. Click notes to put money in, and take as long as you like.</p>'+primary('close','Meet a customer'),'First shift');
+  openPanel('ready','Your apron is ready!','<p>'+readyCopy(s.stage)+'</p>'+primary('close','Meet a customer'),'First shift');
   return;
  }
  let body='',tray='';
@@ -188,14 +213,13 @@ function quiz(focus=false){
   const pics=q.paid?'<div class="prices"><div class="price-card">'+foodPic('cheese')+'<small>Pizza</small><b>'+money(q.total)+'</b></div><span class="plus">paid</span><div class="price-card"><span class="chip c'+q.paid+'">'+money(q.paid)+'</span><small>Customer gave</small><b>'+money(q.paid)+'</b></div></div>':
    q.parts?'<div class="prices">'+priceCard('cheese','Pizza',q.parts[0])+'<span class="plus">+</span>'+priceCard(q.topic===1?'bread':'bottle',q.topic===1?'Bread':'Drink',q.parts[1])+'</div>':
    q.percent?promoPics(q):'';
-  if(q.paid&&changeStep===0)body=subtractStep(q.total,q.paid);
-  else if(q.paid){body=addChangeStep(q.total,q.paid);tray=trayNotes()+cashTray(q)}
+  if(q.paid){body=pics+changeCue(q.total,q.paid);tray=trayNotes()+cashTray(q)}
   else if(q.percent&&promoStep===0){body=promoPics(q)+cue('Step 1. First find how much '+q.percent+'% of '+money(q.price)+' is.')+typedBox(q)}
   else if(q.percent){body=promoPics(q)+'<div class="sumline"><b>'+money(q.price)+'</b><i>−</i><b>'+money(q.discount)+'</b><i>=</i><b>?</b></div>'+cue('Step 2. Take the discount away from the original price.');tray=trayNotes()+cashTray(q)}
   else{body=cue('Click notes into the tray to add the prices.')+pics;tray=trayNotes()+cashTray(q)}
  }
- const next=q.paid&&changeStep===0||q.percent&&promoStep===0;
- const html=body+hintBlock(q)+tray+'<p class="sub">Take your time. We’re finding a good place to start.</p>'+actionRow(next?(q.percent?'promonext':'changenext'):'submit',next?'Next':'Check');
+ const next=q.percent&&promoStep===0;
+ const html=body+tray+'<p class="sub">Take your time. We’re finding a good place to start.</p>'+actionRow(next?'promonext':'submit',next?'Next':'Check');
  if(!focus||panel!=='quiz')openPanel('quiz',q.percent?(promoStep?'What’s the sale price?':q.percent+'% is how much?'):q.prompt,html,'First shift · '+(answers.length+1)+' of 6');
  else{
   const key=document.activeElement?.dataset.action;
@@ -220,12 +244,15 @@ function promoPics(q){
  return '<div class="prices">'+priceCard('cheese','Pizza',q.price)+'<span class="plus">with</span><div class="price-card"><small>Coupon</small><b>'+q.percent+'% off</b></div></div>';
 }
 function hintBlock(q){
- if(!hintLevel)return '';
- if(hintLevel>=2&&q.parts&&!q.paid)return '<div class="help">Put '+money(q.answer)+' into tray. '+btn('guide','Show me','mini')+'</div>';
- return visual(q)+(hintLevel>=2?'<div class="help">'+q.tip+' '+btn('guide','Show me','mini')+'</div>':'');
+ if(!hintLevel||panel==='quiz')return '';
+ if(q.percent)return hintLevel>=2?'<div class="help">'+q.tip+' '+btn('guide','Show me','mini')+'</div>':'';
+ const vis=visual(q);
+ if(hintLevel<2)return vis;
+ const tip=q.parts&&!q.paid||q.paid?'':q.tip+' ';
+ return vis+'<div class="help">'+tip+btn('guide','Show me','mini')+'</div>';
 }
 function actionRow(submitAction,submitLabel){
- return '<div class="actions">'+btn('hint','Hint','mini')+primary(submitAction,submitLabel)+'</div>';
+ return '<div class="actions">'+(panel==='quiz'?'':btn('hint','Hint','mini'))+primary(submitAction,submitLabel)+'</div>';
 }
 function current(){return s.order.questions[s.order.step]}
 function total(){return amounts.reduce((a,b)=>a+b,0)}
@@ -260,13 +287,10 @@ function visual(q){
   for(let k=b;k>1;k--)if(a%k===0&&b%k===0){a/=k;b/=k;break}
   return '<div class="help">Your share is '+slices.length+'/'+q.pieces+(a&&b!==q.pieces?' = '+a+'/'+b:'')+'. Tap slices to change it.</div>';
  }
- if(q.percent){
-  const bar=Art.seq(10,i=>'<i style="--fill:'+Math.min(100,Math.max(0,q.percent*10-100*i))+'%"></i>');
-  return '<div class="help"><div class="bar">'+bar+'</div>Each block is 10% ('+money(q.price/10)+'). Orange shows the '+q.percent+'% discount. Green is the rest of the price.</div>';
- }
+ if(q.percent)return promoBar(q);
  if(q.parts&&!q.paid){
   const [a,b]=q.parts;
-  return '<div class="help">'+(b?money(a)+' + '+money(b)+' = '+money(a+b)+'.':money(a)+' is the pizza price.')+'</div>';
+  return '<div class="help">'+(b?'Put '+money(a)+' in the tray first, then add '+money(b)+' more.':'Put '+money(a)+' in the tray.')+'</div>';
  }
  return '<div class="help">'+(q.n?money(q.price)+' split into '+q.n+' equal shares.':q.paid?'Count up from '+money((s.order&&s.order.total)||q.total)+' to '+money(q.paid)+'.':'Put each item’s price into the tray.')+'</div>';
 }
@@ -285,16 +309,16 @@ function drawTask(focus=false){
  const o=s.order,q=current();
  const label=o.topic===3&&q.pieces?'Slice wheel':o.topic===4?'Promo board':'Cash register';
  const answersUI=q.pieces?cue('Tap the slices to show the share.')+wheel(q,slices)+'<div class="sub">'+slices.length+' of '+q.pieces+' selected</div>':
-  q.paid&&changeStep===0?subtractStep(o.total,q.paid):q.paid?addChangeStep(o.total,q.paid):
-  q.percent&&q.findSaving?orderVisual(o,q)+cue('Step 1. First find how much '+q.percent+'% of '+money(q.price)+' is.')+typedBox(q):
-  q.percent?orderVisual(o,q)+'<div class="sumline"><b>'+money(q.price)+'</b><i>−</i><b>'+money(q.discount)+'</b><i>=</i><b>?</b></div>'+cue('Step 2. Take the discount away from the original price. Then put the sale price in the tray.'):
+  q.paid?orderVisual(o,q)+changeCue(o.total,q.paid):
+  q.percent&&q.findSaving?orderVisual(o,q)+promoBar(q)+cue('Step 1. First find how much '+q.percent+'% of '+money(q.price)+' is.')+typedBox(q):
+  q.percent?orderVisual(o,q)+promoBar(q)+'<div class="sumline"><b>'+money(q.price)+'</b><i>−</i><b>'+money(q.discount)+'</b><i>=</i><b>?</b></div>'+cue('Step 2. Take the discount away from the original price. Then put the sale price in the tray.'):
   cue('To add, click notes into the tray. The tray adds the numbers for you.')+
   orderVisual(o,q);
- const tray=q.pieces||q.paid&&changeStep===0||q.findSaving?'':trayNotes()+cashTray(q);
+ const tray=q.pieces||q.findSaving?'':trayNotes()+cashTray(q);
  const help=hintBlock(q);
  const message=notice?'<div class="nudge" role="status">'+notice+'</div>':'';
- const submit=q.paid&&changeStep===0?'Next':o.step<o.questions.length-1?'Next step':'Serve';
- const html=answersUI+message+help+tray+actionRow(q.paid&&changeStep===0?'changenext':'submit',submit);
+ const submit=o.step<o.questions.length-1?'Next step':'Serve';
+ const html=answersUI+message+help+tray+actionRow('submit',submit);
  if(!focus||panel!=='order')openPanel('order',q.prompt,html,'Order '+(s.count+1)+' of 5 · '+label);
  else{
   const key=document.activeElement?.dataset.action;
@@ -312,36 +336,34 @@ function drawTask(focus=false){
  while($('title').nextSibling)task.appendChild($('title').nextSibling);
  $('sheet').appendChild(task);
 }
-function resetInputs(){amounts=[];slices=[];notice='';changeStep=0;promoStep=0;hintLevel=0;typed=''}
+function resetInputs(){amounts=[];slices=[];notice='';promoStep=0;hintLevel=0;typed=''}
 function guide(){
- const quizMode=panel==='quiz';
- const q=quizMode?placement[answers.length]:current();
- const keepPromo=promoStep;
+ if(panel==='quiz')return;
+ markAssisted();
+ const q=current();
  resetInputs();
- if(q.paid)changeStep=1;
- if(quizMode)promoStep=keepPromo;
  if(q.pieces){
   slices=Array.from({length:q.pieces},(_,i)=>i).filter(i=>!(s.order?.locked||[]).includes(i)).slice(0,q.answer);
   notice='Count the marked slices. You’re ready!';
  }else if(findingDiscount(q)){
-  const cents=quizMode?q.discount:q.answer;
-  typed=(cents/100).toFixed(2);
-  notice='The discount is '+money(cents)+'.';
+  typed=(q.answer/100).toFixed(2);
+  notice='The discount is '+money(q.answer)+'.';
  }else{
-  let v=quizMode&&q.percent?q.answer:q.answer;
+  let v=q.answer;
   for(const c of Rules.tray(q.topic||s.order.topic).reverse())while(v>=c){amounts.push(c);v-=c}
   notice=amounts.map(money).join(' + ')+' = '+money(q.answer)+'. Ready to serve?';
  }
- if(quizMode)quiz(true);else drawTask(true);
+ drawTask(true);
 }
 function submit(){
  const o=s.order,q=current();
- if(q.paid&&changeStep===0){changeStep=1;resetInputs();changeStep=1;drawTask();return}
  const given=q.findSaving?typedCents():q.pieces?slices.length:total();
  if(given!==q.answer){
-  o.first=false;o.misses++;save();
-  notice=q.findSaving?(given==null?'Tap the numbers to type how much '+q.percent+'% is.':Number.isNaN(given)?'Type a money amount, like 0.80.':'Nearly! Tap Hint if you want help finding how much '+q.percent+'% is.'):
-   !q.pieces&&!amounts.length?'Click the notes first. Each click adds money into the tray.':q.pieces?'Nearly! Tap Hint if you want help counting the slices.':'Nearly! Tap Hint if you want help with the tray.';
+  o.first=false;o.misses++;
+  if(o.misses>=3)hintLevel=2;
+  else if(o.misses>=2)hintLevel=Math.max(hintLevel,1);
+  notice=missNudge(q);
+  save();
   drawTask(true);
   return;
  }
@@ -398,7 +420,6 @@ function action(value){
    if(lesson===1||lesson===5)resetInputs();
    teach();
    break;
-  case 'changenext':changeStep=1;resetInputs();changeStep=1;panel==='quiz'?quiz():drawTask();break;
   case 'skipteach':finishTeach();break;
   case 'doneteach':finishTeach();break;
   case 'quiz':answers=[];resetInputs();quiz();break;
@@ -414,9 +435,11 @@ function action(value){
   case 'key':typeKey(arg);panel==='quiz'?quiz(true):drawTask(true);break;
   case 'guide':guide();break;
   case 'hint':
+   if(panel==='quiz')break;
+   markAssisted();
    hintLevel=Math.min(2,hintLevel+1);
-   if(panel==='quiz')quiz(true);else drawTask(true);
-   ($('task')||dialog).querySelector?.('.help')?.scrollIntoView?.({block:'nearest'});
+   drawTask(true);
+   ($('task')||dialog).querySelector?.('.help,.bar')?.scrollIntoView?.({block:'nearest'});
    break;
   case 'promonext':{
    const want=panel==='quiz'?placement[answers.length].discount:current().answer;
@@ -432,7 +455,6 @@ function action(value){
   case 'submit':
    if(panel==='quiz'){
     const q=placement[answers.length];
-    if(q.paid&&changeStep===0){changeStep=1;resetInputs();changeStep=1;quiz();return}
     if(q.percent&&promoStep===0){action('promonext');return}
     answers.push((q.pieces?slices.length:total())===q.answer);
     resetInputs();quiz();
@@ -445,7 +467,7 @@ function action(value){
   case 'preview':preview=true;closePanel();render();break;
   case 'exit':preview=false;render();break;
   case 'settings':settings();break;
-  case 'jump':s.taught=true;s.stage=n;s.history=[];s.order=null;s.unlocked=0;closePanel();prep();break;
+  case 'jump':s.taught=true;s.stage=n;s.history=[];s.order=null;s.unlocked=0;if(s.count===5)Object.assign(s,Rules.newDay());closePanel();prep();break;
   case 'recheck':s.taught=true;s.stage=0;s.order=null;s.history=[];closePanel();prep();answers=[];resetInputs();quiz();break;
   case 'reset':openPanel('reset','Start fresh?','<p>This clears this student’s coins, upgrades and progress on this device.</p><div class="actions">'+btn('settings','Cancel')+btn('confirm','Start fresh','primary')+'</div>','New student');break;
   case 'confirm':s=Rules.fresh();closePanel();prep();break;
