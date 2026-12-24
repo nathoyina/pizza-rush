@@ -5,11 +5,32 @@ const {money,stages,inventory,placement}=Rules;
 const dialog=document.querySelector('dialog');
 const key='pizza-rush.sunny.v1';
 let saved=true;
+function sliceLabel(o){
+ let n=o.n,price=o.price;
+ for(const q of o.questions||[]){
+  if(!n)n=q.n||q.pieces;
+  if(!price)price=q.price;
+ }
+ if((!n||!price)&&o.lines){
+  const text=o.lines.join(' ');
+  const nm=text.match(/(\d+) equal slices/);
+  const pm=text.match(/\$(\d+(?:\.\d+)?)/);
+  if(!n&&nm)n=+nm[1];
+  if(!price&&pm)price=Math.round(parseFloat(pm[1])*100);
+ }
+ return n&&price?money(price)+' divide by '+n+' equal slices':(o.lines||[]).join(' ');
+}
+function refreshSliceOrder(order){
+ if(!order||order.topic!==3)return;
+ const label=sliceLabel(order);
+ if(label)order.lines=[label];
+}
 function load(){
  try{
   const s=JSON.parse(localStorage.getItem(key));
   if(s?.version===1&&Array.isArray(s.stats)&&Array.isArray(s.items)){
    if(s.taught==null)s.taught=!!s.stage;
+   refreshSliceOrder(s.order);
    return s;
   }
  }catch{saved=false}
@@ -41,10 +62,11 @@ function render(happy=false){
  !s.taught?speech(names[0],'Let’s learn to add','I’ll show you how to click notes and put them in the tray.','teach','Show me how'):
  !s.stage?speech(names[0],'Welcome, chef!','Let’s get your pizza shop ready for its first day.','quiz','Start first shift'):
  s.count===5?speech(names[0],'Day complete!','Five happy customers. Let’s see how we did.','summary','Day summary'):
- speech(names[1+(s.count+s.day-1)%5],o.intro,o.topic===4?o.lines[0]+' with '+o.lines[1]:o.lines.join(' · '),'order',o.topic===3?'Cut pizza':o.topic===4?'Use coupon':'Take order');
+ speech(names[1+(s.count+s.day-1)%5],o.intro,o.topic===4?o.lines[0]+' with '+o.lines[1]:o.topic===3?sliceLabel(o):o.lines.join(' · '),'order',o.topic===3?'Cut pizza':o.topic===4?'Use coupon':'Take order');
 }
 function prep(){
  if(s.stage&&s.count<5&&!s.order)s.order=Rules.order(s);
+ refreshSliceOrder(s.order);
  save();render();
 }
 function openPanel(id,title,body,subtitle='',closable=true){
@@ -214,6 +236,7 @@ function quiz(focus=false){
 }
 function ticket(){
  if(s.order.topic===4)return '<div class="ticket"><span>'+s.order.lines[0]+' with '+s.order.lines[1]+'</span></div>';
+ if(s.order.topic===3)return '<div class="ticket"><span>'+sliceLabel(s.order)+'</span></div>';
  return '<div class="ticket">'+s.order.lines.map(l=>'<span>'+l+'</span>').join('')+'</div>';
 }
 function promoPics(q){
@@ -222,6 +245,7 @@ function promoPics(q){
 function hintBlock(q){
  if(!hintLevel)return '';
  if(hintLevel>=2&&q.parts&&!q.paid)return '<div class="help">Put '+money(q.answer)+' into tray. '+btn('guide','Show me','mini')+'</div>';
+ if(q.n)return '<div class="help">'+q.tip+(hintLevel>=2?' '+btn('guide','Show me','mini'):'')+'</div>';
  return visual(q)+(hintLevel>=2?'<div class="help">'+q.tip+' '+btn('guide','Show me','mini')+'</div>':'');
 }
 function actionRow(submitAction,submitLabel){
@@ -268,7 +292,7 @@ function visual(q){
   const [a,b]=q.parts;
   return '<div class="help">'+(b?money(a)+' + '+money(b)+' = '+money(a+b)+'.':money(a)+' is the pizza price.')+'</div>';
  }
- return '<div class="help">'+(q.n?money(q.price)+' split into '+q.n+' equal shares.':q.paid?'Count up from '+money((s.order&&s.order.total)||q.total)+' to '+money(q.paid)+'.':'Put each item’s price into the tray.')+'</div>';
+ return '<div class="help">'+(q.paid?'Count up from '+money((s.order&&s.order.total)||q.total)+' to '+money(q.paid)+'.':'Put each item’s price into the tray.')+'</div>';
 }
 function orderVisual(o,q){
  if(q.paid)return '<div class="prices"><div class="price-card">'+foodPic(o.food||'cheese')+'<small>Order total</small><b>'+money(o.total)+'</b></div><span class="plus">paid</span><div class="price-card"><span class="chip c'+q.paid+'">'+money(q.paid)+'</span><small>Customer gave</small><b>'+money(q.paid)+'</b></div></div>';
