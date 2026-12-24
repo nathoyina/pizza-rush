@@ -221,6 +221,7 @@ function promoPics(q){
 }
 function hintBlock(q){
  if(!hintLevel)return '';
+ if(hintLevel>=2&&q.parts&&!q.paid)return '<div class="help">Put '+money(q.answer)+' into tray. '+btn('guide','Show me','mini')+'</div>';
  return visual(q)+(hintLevel>=2?'<div class="help">'+q.tip+' '+btn('guide','Show me','mini')+'</div>':'');
 }
 function actionRow(submitAction,submitLabel){
@@ -263,8 +264,11 @@ function visual(q){
   const bar=Art.seq(10,i=>'<i style="--fill:'+Math.min(100,Math.max(0,q.percent*10-100*i))+'%"></i>');
   return '<div class="help"><div class="bar">'+bar+'</div>Each block is 10% ('+money(q.price/10)+'). Orange shows the '+q.percent+'% discount. Green is the rest of the price.</div>';
  }
- const icons=amounts.map(c=>'<span>'+money(c)+'</span>').join('');
- return '<div class="help">'+(q.n?money(q.price)+' split into '+q.n+' equal shares.':q.paid?'Count up from '+money(s.order.total)+' to '+money(q.paid)+'.':'Put each item’s price into the tray.')+'<div class="stack">'+icons+'</div></div>';
+ if(q.parts&&!q.paid){
+  const [a,b]=q.parts;
+  return '<div class="help">'+(b?money(a)+' + '+money(b)+' = '+money(a+b)+'.':money(a)+' is the pizza price.')+'</div>';
+ }
+ return '<div class="help">'+(q.n?money(q.price)+' split into '+q.n+' equal shares.':q.paid?'Count up from '+money((s.order&&s.order.total)||q.total)+' to '+money(q.paid)+'.':'Put each item’s price into the tray.')+'</div>';
 }
 function orderVisual(o,q){
  if(q.paid)return '<div class="prices"><div class="price-card">'+foodPic(o.food||'cheese')+'<small>Order total</small><b>'+money(o.total)+'</b></div><span class="plus">paid</span><div class="price-card"><span class="chip c'+q.paid+'">'+money(q.paid)+'</span><small>Customer gave</small><b>'+money(q.paid)+'</b></div></div>';

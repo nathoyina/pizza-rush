@@ -75,7 +75,7 @@ dialog::backdrop{background:#49291c70;backdrop-filter:blur(3px)}
 #title{outline:none;line-height:1.17;font-size:1.52em}
 dialog p,.sub,.options,.row,.help,.products,.line,.tray,.ticket,.actions,.count,.wheel,.nudge{margin:.85em auto}
 dialog p:last-child,.actions:last-child,.sub:last-child{margin-bottom:0}
-.actions,.line,.options,.ticket,.count,.tray,.stack{display:flex;align-items:center;justify-content:center;gap:.6em;flex-wrap:wrap}
+.actions,.line,.options,.ticket,.count,.tray{display:flex;align-items:center;justify-content:center;gap:.6em;flex-wrap:wrap}
 dialog .actions{position:sticky;bottom:0;background:var(--paper);padding:.45em 0 .15em;z-index:1}
 .line,.row,.count{justify-content:space-between}
 .options button{background:#ffe192;min-width:4em;font-size:1.12em}
@@ -127,8 +127,6 @@ dialog .actions{position:sticky;bottom:0;background:var(--paper);padding:.45em 0
 .wheel [role=button]:focus-visible path{stroke:#176292;stroke-width:5}
 .nudge{color:#166952}
 .help{padding:.55em .6em;background:#dff2ce;border-radius:.65em;font-size:.92em}
-.stack{gap:.25em;max-height:5em;overflow:auto}
-.stack span{background:#ffe294;border:1px solid #c49141;border-radius:1em;font-size:.85em;padding:.22em .4em}
 .bar{display:flex;gap:2px;margin-bottom:.45em}
 .bar i{width:10%;height:1.35em;border-radius:.25em;background:linear-gradient(90deg,#f58b3a var(--fill),#38a687 var(--fill))}
 .products{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65em}
