@@ -71,9 +71,9 @@ function play(storage={},mobile=false){
 test('First shift stops on two misses, a guided order persists without a tip',()=>{
  const db={};
  const a=play(db);
- a.click('skipteach','quiz','submit','changenext','submit','close','order','submit','submit','hint');
+ a.click('skipteach','quiz','submit','submit','close','order','submit','submit','hint');
  assert.equal(a.run('s.stage'),1);
- assert.ok(a.nodes.task.innerHTML.includes('class="help"'));
+ assert.ok(a.nodes.task.innerHTML.includes('class="help"')||a.nodes.task.innerHTML.includes('Show me'));
  const b=play(db,true);
  b.click('order','submit','hint','guide','submit');
  assert.equal(b.run('s.coins'),3);
@@ -86,7 +86,6 @@ test('Placement, artwork, preview, settings and new student',()=>{
  for(const q of R.placement){
   if(q.pieces){click('slice:0','slice:1','submit')}
   else{
-   if(q.paid)click('changenext');
    if(q.percent){
     for(const ch of (q.discount/100).toFixed(2))click(ch==='.'?'key:dot':'key:'+ch);
     click('promonext');
@@ -128,7 +127,6 @@ test('Ten full days with correct inputs, mixed topics and all shop upgrades',()=
    const order=run('s.order');
    for(const q of order.questions){
     let target=q.answer;
-    if(q.paid)click('changenext');
     if(q.pieces){
      for(let j=0;target;j++){
       if(order.locked?.includes(j))continue;
@@ -152,4 +150,187 @@ test('Ten full days with correct inputs, mixed topics and all shop upgrades',()=
  assert.equal(run('s.stage'),4);
  assert.equal(run('s.items.length'),10);
  assert.equal(run('s.stats.reduce((sum,a)=>sum+a[0],0)'),50);
+});
+
+function fillCash(click,topic,answer){
+ let target=answer;
+ for(const c of R.tray(topic).reverse())while(target>=c){click('cash:'+c);target-=c}
+}
+function view(g){
+ g.run('panel==="quiz"?quiz(true):panel==="order"?drawTask(true):panel==="teach"?teach(true):0');
+ return (g.nodes.task&&g.nodes.task.innerHTML)||g.nodes.sheet.innerHTML;
+}
+function startStage(stage,statsIndex=0){
+ const g=play();
+ g.click('skipteach','settings','jump:'+stage);
+ if(statsIndex)g.run('s.stats['+stage+'][1]='+statsIndex+';s.order=null;prep()');
+ g.click('order');
+ return g;
+}
+function quizPass(click,q){
+ if(q.pieces){click('slice:0','slice:1');return}
+ if(q.percent){
+  for(const ch of (q.discount/100).toFixed(2))click(ch==='.'?'key:dot':'key:'+ch);
+  click('promonext');
+ }
+ fillCash(click,q.topic===1?1:2,q.answer);
+}
+function quizMiss(click,q){
+ if(q.percent){
+  for(const ch of (q.discount/100).toFixed(2))click(ch==='.'?'key:dot':'key:'+ch);
+  click('promonext');
+ }
+}
+
+test('Placement routes to the next stage after each fully passed topic',()=>{
+ assert.equal(R.place([false,false]),1);
+ assert.equal(R.place([true,false,false]),1);
+ assert.equal(R.place([true,true,false,false]),2);
+ assert.equal(R.place([true,true,true,true,false,false]),3);
+ assert.equal(R.place([true,true,true,true,true,false]),4);
+ assert.equal(R.place([true,true,true,true,true,true]),4);
+});
+test('Placement quiz hides hints, keeps change unsolved, and matches apron copy',()=>{
+ const copies={
+  1:'Starting at the Whole-dollar counter — click notes into the tray and take all the time you need.',
+  2:'Starting at Cents & exact change — let\'s practise dollars and Singapore coins together.',
+  3:'Starting at the Pizza slicer — tap slices to share pizzas and price them out.',
+  4:'Starting at the Promo board — let\'s work out coupon discounts step by step.'
+ };
+ const routes=[
+  {pass:0,stage:1},
+  {pass:1,stage:2},
+  {pass:2,stage:3},
+  {pass:3,stage:4},
+  {pass:4,stage:4}
+ ];
+ for(const route of routes){
+  const g=play();
+  const {click,run,nodes}=g;
+  click('skipteach','quiz');
+  assert.equal(run('panel'),'quiz');
+  assert.ok(!nodes.sheet.innerHTML.includes('>Hint<'));
+  assert.ok(!nodes.sheet.innerHTML.includes('Show me'));
+  assert.ok(!view(g).includes('>Hint<'));
+  assert.ok(!view(g).includes('Show me'));
+  while(run('panel')==='quiz'){
+   const q=R.placement[run('answers.length')];
+   const html=view(g);
+   assert.ok(!html.includes('>Hint<'));
+   assert.ok(!html.includes('Show me'));
+   if(q.paid){
+    assert.ok(html.includes('Put the change in the tray. Try counting up from '+R.money(q.total)+' to '+R.money(q.paid)+'.'));
+    assert.ok(!html.includes(R.money(q.paid)+'</b><i>−</i>'));
+    assert.ok(!html.includes('make the '+R.money(q.answer)+' change'));
+    assert.ok(html.includes('class="tray'));
+   }
+   if(q.topic<=route.pass){quizPass(click,q);click('submit')}
+   else{quizMiss(click,q);click('submit')}
+  }
+  assert.equal(run('s.stage'),route.stage);
+  assert.equal(run('panel'),'ready');
+  assert.ok(nodes.sheet.innerHTML.includes('Your apron is ready!'));
+  assert.ok(nodes.sheet.innerHTML.includes(copies[route.stage]));
+ }
+});
+test('Live change orders go straight to the tray without spoiling the leftover amount',()=>{
+ const g=startStage(1,1);
+ const {click,run}=g;
+ const q=run('s.order.questions[0]');
+ assert.ok(q.paid);
+ const html=view(g);
+ assert.ok(html.includes('Put the change in the tray. Try counting up from '+R.money(run('s.order.total'))+' to '+R.money(q.paid)+'.'));
+ assert.ok(html.includes('Order total'));
+ assert.ok(html.includes('Customer gave'));
+ assert.ok(html.includes('class="tray'));
+ assert.ok(!html.includes('Step 1.'));
+ assert.ok(!html.includes(R.money(q.paid)+'</b><i>−</i><b>'+R.money(run('s.order.total'))+'</b>'));
+ assert.ok(!html.includes('make the '+R.money(q.answer)+' change'));
+ assert.ok(!html.includes('The tray shows '+R.money(q.answer)));
+ click('teach','lesson','cash:200','cash:200','lesson','cash:200','cash:100','lesson','lesson');
+ assert.ok(view(g).includes('Take the pizza cost away from what the customer paid.'));
+ assert.ok(view(g).includes('$10</b><i>−</i><b>$6</b><i>=</i><b>$4</b>'));
+});
+test('Regular orders auto-escalate help after misses and keep addition sums hidden',()=>{
+ const cash=startStage(1);
+ cash.click('submit');
+ assert.equal(cash.run('s.order.misses'),1);
+ assert.equal(cash.run('hintLevel'),0);
+ assert.ok(view(cash).includes('Hmm, let\'s recount the tray together!'));
+ assert.ok(!view(cash).includes('class="help"'));
+ cash.click('submit');
+ assert.equal(cash.run('hintLevel'),1);
+ const parts=cash.run('s.order.questions[0].parts');
+ assert.ok(view(cash).includes('Put '+R.money(parts[0])+' in the tray first, then add '+R.money(parts[1])+' more.'));
+ assert.ok(!view(cash).includes(R.money(parts[0])+' + '+R.money(parts[1])+' = '+R.money(parts[0]+parts[1])));
+ assert.ok(!view(cash).includes('Show me'));
+ cash.click('submit');
+ assert.equal(cash.run('hintLevel'),2);
+ assert.ok(view(cash).includes('Show me'));
+
+ const slices=startStage(3);
+ slices.click('submit');
+ assert.ok(view(slices).includes('Close! Try recounting the marked slices.'));
+ slices.click('submit');
+ assert.equal(slices.run('hintLevel'),1);
+ assert.ok(view(slices).includes('class="help"'));
+ slices.click('submit');
+ assert.equal(slices.run('hintLevel'),2);
+ assert.ok(view(slices).includes('Show me'));
+
+ const promo=startStage(4);
+ promo.click('submit');
+ assert.ok(view(promo).includes('Nearly! Try finding 10% first, then build from there.'));
+ promo.click('submit');
+ assert.equal(promo.run('hintLevel'),1);
+ promo.click('submit');
+ assert.equal(promo.run('hintLevel'),2);
+ assert.ok(view(promo).includes('Show me'));
+});
+test('Hint or Show me without a wrong guess clears first-try credit and persists',()=>{
+ const db={};
+ const hint=play(db);
+ hint.click('skipteach','settings','jump:1','order','hint');
+ assert.equal(hint.run('s.order.first'),false);
+ const reloaded=play(db);
+ assert.equal(reloaded.run('s.order.first'),false);
+ reloaded.click('order');
+ fillCash(reloaded.click,1,reloaded.run('s.order.questions[0].answer'));
+ reloaded.click('submit');
+ assert.equal(reloaded.run('s.coins'),3);
+ assert.equal(reloaded.run('s.stats[1][0]'),0);
+
+ const guideDb={};
+ const shown=play(guideDb);
+ shown.click('skipteach','settings','jump:1','order','hint','hint','guide');
+ assert.equal(shown.run('s.order.first'),false);
+ shown.click('submit');
+ assert.equal(shown.run('s.coins'),3);
+ assert.equal(shown.run('s.stats[1][0]'),0);
+});
+test('Stage 4 promo orders show one upfront discount bar',()=>{
+ const g=startStage(4);
+ const bars=()=> (view(g).match(/class="bar"/g)||[]).length;
+ assert.equal(g.run('s.order.topic'),4);
+ assert.equal(bars(),1);
+ assert.ok(!view(g).includes('class="help"'));
+ g.click('hint');
+ assert.equal(bars(),1);
+ g.click('hint');
+ assert.equal(bars(),1);
+ assert.ok(view(g).includes('Show me'));
+});
+test('Tutor stage jump at end of day starts a fresh order',()=>{
+ const {click,run,nodes}=play();
+ click('skipteach','settings','jump:1');
+ run('s.count=5;s.order=null;save();render()');
+ assert.ok(nodes.speech.innerHTML.includes('Day complete!'));
+ click('settings','jump:3');
+ assert.equal(run('s.stage'),3);
+ assert.equal(run('s.count'),0);
+ assert.ok(run('s.order'));
+ assert.equal(run('s.order.topic'),3);
+ assert.ok(!nodes.speech.innerHTML.includes('Day complete!'));
+ click('order');
+ assert.equal(run('panel'),'order');
 });
