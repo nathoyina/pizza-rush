@@ -42,7 +42,7 @@ function fraction(n,index){
  const desired=n===6?3:index%2?n/2:Math.max(1,n/4);
  const price=n===6?600:800;
  const part=desired*2===n?'half':'a quarter';
- const lines=[n+' equal slices',money(price)+' for the whole pizza'];
+ const lines=[money(price)+' divide by '+n+' equal slices'];
  const wheel=(prompt,target,extra={})=>question(3,prompt,target,null,'Choose '+target+' of the '+n+' equal slices.',{pieces:n,...extra});
  let questions;
  if(type===1)questions=[wheel(n===8?'Put 2/8 and 2/8 together. Show my share.':'I have one slice and get one more. Show my share.',n/2)];
@@ -50,7 +50,7 @@ function fraction(n,index){
  else if(type===3)questions=[wheel('Put pepperoni on half.',n/2,{topping:'pepper'}),wheel('Now add mushroom to a quarter. Leave the rest cheese.',n/4,{topping:'mushroom',locked:n/2})];
  else questions=[wheel('Please mark '+part+' of this pizza for me.',desired)];
  const count=type===2?1:type===3?n:desired;
- return {topic:3,food:'cheese',intro:['Could you cut my pizza?','Can we combine my slices?','Just one slice, please!','Two toppings, please!'][type],lines,questions,total:price*count/n};
+ return {topic:3,food:'cheese',intro:['Could you cut my pizza?','Can we combine my slices?','Just one slice, please!','Two toppings, please!'][type],lines,questions,total:price*count/n,n,price};
 }
 function promo(percent,price){
  const discount=percent*price/100,sale=price-discount;
