@@ -24,7 +24,7 @@ function place(answers){
  for(let s=1;s<=4;s++){
   const block=placement.map((q,i)=>q.topic===s?answers[i]:true);
   if(!block.every(Boolean))break;
-  stage=s;
+  stage=Math.min(4,s+1);
  }
  return stage;
 }
@@ -34,7 +34,7 @@ function cash(topic,a,b,pay,food='cheese',side='pizza',mode='change'){
  const intro=b?'Both, please!':'One pizza, please!';
  const questions=[];
  if(mode!=='onlyChange')questions.push(question(topic,'What’s the total?',total,null,lines.join(' + ')+' = '+money(total)+'.',{parts:[a,b]}));
- if(mode!=='total')questions.push(question(topic,'I paid '+money(pay)+'. How much change?',change,null,money(pay)+' − '+money(total)+' = '+money(change)+'.',{parts:[pay,-total],paid:pay}));
+ if(mode!=='total')questions.push(question(topic,'I paid '+money(pay)+'. How much change?',change,null,'Count up from '+money(total)+' to '+money(pay)+'.',{parts:[pay,-total],paid:pay}));
  return {topic,food,lines,intro,questions,total};
 }
 function fraction(n,index){
